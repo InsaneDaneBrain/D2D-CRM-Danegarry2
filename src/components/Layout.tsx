@@ -1,7 +1,9 @@
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { LayoutDashboard, Map, Kanban, Plus, User, Settings, LogOut } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { toast } from 'sonner';
 import { useLeads } from '../context/LeadContext';
+import { useAuth } from '../context/AuthContext';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -9,7 +11,9 @@ interface LayoutProps {
 
 export default function Layout({ children }: LayoutProps) {
   const location = useLocation();
+  const navigate = useNavigate();
   const { usingMockData } = useLeads();
+  const { currentUser, signOut, usingMockAuth } = useAuth();
   
   const isActive = (path: string) => location.pathname === path;
   
@@ -18,6 +22,22 @@ export default function Layout({ children }: LayoutProps) {
     { path: '/map', icon: Map, label: 'Map' },
     { path: '/pipeline', icon: Kanban, label: 'Pipeline' },
   ];
+
+  const handleSignOut = async () => {
+    if (usingMockAuth) {
+      toast.info('Demo mode - sign out disabled');
+      return;
+    }
+    
+    try {
+      await signOut();
+      toast.success('Signed out successfully');
+      navigate('/login');
+    } catch (error) {
+      console.error('Sign out error:', error);
+      toast.error('Failed to sign out');
+    }
+  };
 
   return (
     <div className="flex h-screen bg-gray-50">
@@ -68,11 +88,15 @@ export default function Layout({ children }: LayoutProps) {
         <div className="p-4 border-t border-blue-500/30">
           <div className="flex items-center gap-3 px-4 py-3 rounded-lg bg-blue-500/20">
             <div className="w-10 h-10 rounded-full bg-blue-400 flex items-center justify-center">
-              <User size={20} />
+              {currentUser?.photoURL ? (
+                <img src={currentUser.photoURL} alt={currentUser.displayName} className="w-full h-full rounded-full object-cover" />
+              ) : (
+                <User size={20} />
+              )}
             </div>
             <div className="flex-1 min-w-0">
-              <p className="font-medium truncate">Demo User</p>
-              <p className="text-xs text-blue-100 truncate">demo@example.com</p>
+              <p className="font-medium truncate">{currentUser?.displayName || 'User'}</p>
+              <p className="text-xs text-blue-100 truncate">{currentUser?.email}</p>
             </div>
           </div>
           
@@ -81,7 +105,11 @@ export default function Layout({ children }: LayoutProps) {
               <Settings size={16} />
               Settings
             </button>
-            <button className="flex items-center justify-center px-3 py-2 rounded-lg bg-blue-500/20 hover:bg-blue-500/30 transition-colors">
+            <button 
+              onClick={handleSignOut}
+              className="flex items-center justify-center px-3 py-2 rounded-lg bg-blue-500/20 hover:bg-blue-500/30 transition-colors"
+              title="Sign Out"
+            >
               <LogOut size={16} />
             </button>
           </div>
